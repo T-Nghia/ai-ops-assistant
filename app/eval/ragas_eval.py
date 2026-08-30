@@ -43,6 +43,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from ragas import evaluate
 from ragas.llms import LangchainLLMWrapper
 from ragas.metrics import answer_relevancy, context_precision, faithfulness
+from ragas.run_config import RunConfig
 
 from app.config import settings
 from app.main import answer_question
@@ -148,11 +149,22 @@ def run_eval() -> dict:
         model_name="sentence-transformers/all-MiniLM-L6-v2"
     )
 
+    # CI/Gemini có thể chậm hơn môi trường local.
+    # Giảm concurrency và tăng timeout để tránh metric bị NaN/None
+    # do evaluator timeout.
+    run_config = RunConfig(
+        timeout=180,
+        max_retries=3,
+        max_workers=2,
+    )
+
     result = evaluate(
         dataset,
         metrics=[faithfulness, answer_relevancy, context_precision],
         llm=evaluator_llm,
         embeddings=evaluator_embeddings,
+        run_config=run_config,
+        raise_exceptions=False,
     )
 
     scores = extract_scores(result)
