@@ -1,0 +1,81 @@
+name: RAG Quality Gate (Ragas Eval)
+
+# Chỉ chạy khi PR đụng vào phần có thể ảnh hưởng chất lượng RAG — không
+# chạy trên mọi PR để tiết kiệm CI minutes (vd sửa README không cần eval).
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "data/docs/**"
+      - "requirements.txt"
+
+jobs:
+  ragas-eval:
+    runs-on: ubuntu-latest
+
+    # EMBEDDING_PROVIDER=local ở bước ingest bên dưới nên KHÔNG cần
+    # OPENAI_API_KEY/GEMINI_API_KEY chỉ để chạy embedding trong CI — chỉ
+    # cần 2 secret thật sự bắt buộc: ANTHROPIC_API_KEY (LLM generation)
+    # và GEMINI_API_KEY (Ragas dùng làm evaluator LLM, xem ragas_eval.py).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: aiops
+          POSTGRES_PASSWORD: aiops_pass
+          POSTGRES_DB: aiops
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      qdrant:
+        image: qdrant/qdrant:latest
+        ports:
+          - 6333:6333
+
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      LLM_PROVIDER: anthropic
+      EMBEDDING_PROVIDER: local
+      RERANKER_PROVIDER: local
+      QDRANT_URL: http://localhost:6333
+      POSTGRES_DSN: postgresql://aiops:aiops_pass@localhost:5432/aiops
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Cài dependencies
+        run: pip install -r requirements.txt
+
+      - name: Ingest tài liệu vào Qdrant + Postgres
+        run: python -m app.rag.ingest --recreate
+
+      - name: Chạy Ragas eval
+        run: python -m app.eval.ragas_eval eval_results.json
+
+      # Luôn upload kết quả eval, kể cả khi bước sau FAIL — để xem được số
+      # liệu cụ thể trong tab Actions thay vì chỉ biết "đã fail".
+      - name: Upload kết quả eval
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-results
+          path: eval_results.json
+
+      # Nếu chưa có eval_baseline.json trong repo, bước này TỰ TẠO baseline
+      # và PASS — nghĩa là lần merge đầu tiên luôn qua, các lần sau mới bắt
+      # đầu so sánh. Baseline cần được commit vào repo sau lần chạy đầu để
+      # các PR sau có cái để so sánh (xem README v6).
+      - name: Kiểm tra regression so với baseline
+        run: python scripts/check_eval_regression.py --current eval_results.json --baseline eval_baseline.json

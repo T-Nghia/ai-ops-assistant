@@ -1,0 +1,89 @@
+# fastapi==0.115.0
+# uvicorn[standard]==0.30.6
+
+# # LLM providers
+# anthropic==0.34.2
+# openai==1.51.0
+# google-generativeai==0.8.2
+
+# # Embeddings & reranking (local)
+# sentence-transformers==3.1.1
+# torch==2.4.1
+
+# # Vector DB
+# qdrant-client==1.11.2
+
+# # Sparse/BM25 for hybrid search
+# rank-bm25==0.2.2
+
+# # DB / cache
+# psycopg[binary]==3.2.2
+# sqlalchemy==2.0.35
+# redis==5.0.8
+
+# # Chunking helpers
+# langchain-text-splitters==0.3.0
+# langchain-huggingface==0.1.2
+# langchain-google-genai==2.0.4
+
+# # Eval
+# ragas==0.2.15
+# datasets==3.0.1
+
+# # Observability
+# langfuse==2.50.0
+
+# # Misc
+# python-dotenv==1.0.1
+# pydantic==2.9.2
+# pydantic-settings==2.5.2
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# LLM providers
+anthropic>=0.34.2
+openai>=1.109.1
+google-generativeai==0.8.2
+
+# Embeddings & reranking (local)
+sentence-transformers==3.1.1
+torch==2.4.1
+
+# Vector DB
+qdrant-client==1.11.2
+
+# Sparse/BM25 for hybrid search
+rank-bm25==0.2.2
+
+# DB / cache
+psycopg[binary]>=3.2.0,<4.0
+sqlalchemy==2.0.35
+redis==5.0.8
+
+# Chunking helpers
+langchain-text-splitters>=0.3.0
+
+# Eval (Ragas + LLM-as-judge/embeddings cho Gemini/local — xem app/eval/ragas_eval.py)
+ragas>=0.4.0
+datasets>=4.0.0
+langchain-openai>=1.0.0
+langchain-community>=0.3.30
+langchain-huggingface>=1.0.0
+langchain-google-genai>=4.3.0
+
+# Observability
+langfuse==2.50.0
+
+# LangGraph (v3: state machine, checkpointing, multi-agent)
+# Đã test import + compile graph thành công với các version này (Aug 2026).
+# Thư viện cập nhật nhanh — nếu pip báo lỗi version conflict, chạy:
+# pip install -U langgraph langgraph-checkpoint-postgres langchain-anthropic langchain-core
+langgraph>=1.2.0,<2.0
+langgraph-checkpoint-postgres>=3.1.0,<4.0
+langchain-anthropic>=1.6.0,<2.0
+langchain-core>=1.6.0,<2.0
+
+# Misc
+python-dotenv==1.0.1
+pydantic>=2.9.2
+pydantic-settings>=2.10.1

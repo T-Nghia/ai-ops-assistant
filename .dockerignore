@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.env
+.git/
+.github/
+*.zip
+eval_results.json
+eval_baseline.json
+README.md

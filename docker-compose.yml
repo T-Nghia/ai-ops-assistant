@@ -1,0 +1,84 @@
+version: "3.9"
+
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: aiops-qdrant
+    ports:
+      - "6333:6333"   # REST API
+      - "6334:6334"   # gRPC
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16
+    container_name: aiops-postgres
+    environment:
+      POSTGRES_USER: aiops
+      POSTGRES_PASSWORD: aiops_pass
+      POSTGRES_DB: aiops
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: aiops-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+
+  # Langfuse tối giản (self-host). Bản đầy đủ có thêm clickhouse/minio,
+  # nhưng bản này đủ chạy cho dev/local — dùng chung postgres ở trên
+  # qua biến DATABASE_URL trỏ vào một database riêng "langfuse".
+  langfuse:
+    image: langfuse/langfuse:2
+    container_name: aiops-langfuse
+    depends_on:
+      - postgres
+    ports:
+      - "3000:3000"
+    environment:
+      DATABASE_URL: postgresql://aiops:aiops_pass@postgres:5432/langfuse
+      NEXTAUTH_SECRET: change_me_dev_secret
+      NEXTAUTH_URL: http://localhost:3000
+      SALT: change_me_salt
+      TELEMETRY_ENABLED: "false"
+    restart: unless-stopped
+
+  # Chính app FastAPI (v6) — build từ Dockerfile ở root. Chạy song song
+  # với cách chạy trực tiếp qua `uvicorn` trên máy host (venv) đã dùng từ
+  # v1 đến giờ; cả 2 cách đều hợp lệ, dùng service này khi muốn test đúng
+  # môi trường sẽ deploy thật (container hóa toàn bộ).
+  app:
+    build: .
+    container_name: aiops-app
+    env_file:
+      - .env
+    environment:
+      # Ghi đè các URL "localhost" trong .env (dành cho chạy trên host) —
+      # bên trong network Docker Compose, các service gọi nhau qua TÊN
+      # service, không phải localhost.
+      QDRANT_URL: http://qdrant:6333
+      POSTGRES_DSN: postgresql://aiops:aiops_pass@postgres:5432/aiops
+      REDIS_URL: redis://redis:6379/0
+      LANGFUSE_HOST: http://langfuse:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - qdrant
+      - postgres
+      - redis
+      - langfuse
+    restart: unless-stopped
+
+volumes:
+  qdrant_data:
+  postgres_data:
+  redis_data:
